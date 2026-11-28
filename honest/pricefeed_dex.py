@@ -1268,29 +1268,32 @@ def winnow(storage, list_type, node):  # DONE
         pass
 
 
+def latency_probe(node, signal, storage):
+    """
+    < 5 second hanshake
+    < 1 second ping AND good chain id
+    < 4.5 second blocktime
+
+    module level so it can be pickled as a Process target under forkserver
+    """
+    try:
+        rpc, _, _ = wss_handshake(storage, node)
+        rpc_ping_latency(rpc, storage)
+        rpc_block_latency(rpc, storage)
+        signal.value = 1  # if no exceptions pipe true response
+    except BaseException:
+        signal.value = 0
+
+
 def latency_test(storage):
     """
     In loop, latency test the static list to produce nodes.txt
     Qualify round 1 = good chain id, 1000ms ping, 5000ms handshake
     All three ending suffixes are tested for each static list domain
     Only one of each suffix is allowed to pass
-    latency() itself is a is a multiprocess child of spawn
-    All tests done by latency() are multiprocess timeout wrapped
+    latency_test() itself is a multiprocess child of spawn
+    All tests done by latency_probe() are multiprocess timeout wrapped
     """
-
-    def test(node, signal, storage):
-        """
-        < 5 second hanshake
-        < 1 second ping AND good chain id
-        < 4.5 second blocktime
-        """
-        try:
-            rpc, _, _ = wss_handshake(storage, node)
-            rpc_ping_latency(rpc, storage)
-            rpc_block_latency(rpc, storage)
-            signal.value = 1  # if no exceptions pipe true response
-        except BaseException:
-            signal.value = 0
 
     def validate(unique):
         """
@@ -1327,7 +1330,7 @@ def latency_test(storage):
             if validate([node])[0] not in validate(whitelist):
                 # wrap test in timed multiprocess
                 signal = Value("d", 0)
-                t_process = Process(target=test, args=(node, signal, storage))
+                t_process = Process(target=latency_probe, args=(node, signal, storage))
                 t_process.daemon = False
                 t_process.start()
                 t_process.join(LATENCY_TIMEOUT)
