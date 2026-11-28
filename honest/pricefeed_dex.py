@@ -87,6 +87,7 @@ CURRENCIES = [
     "GDEX.USDT",
     "XBTSX.USDT",
     "IOB.XRP",
+    "IOB.XLM",
     "BTWTY.EOS",
 ]
 ASSET = "BTS"

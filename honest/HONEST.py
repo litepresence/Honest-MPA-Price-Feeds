@@ -205,11 +205,12 @@ def gather_dex_btsbtc(dex, cex):
     dex_btsbtc_list = [v for k, v in dex["last"].items() if "BTC" in k]
     dex_btsbtc_dict = {k: v for k, v in dex["last"].items() if "BTC" in k}
 
-    # Remove the systemic risk of EOS and XRP while leaving the systemic risk of IOB and
-    # BTWTY to attain two addional BTS:BTC sources from bitshares pools
-    for asset in ["IOB.XRP", "BTWTY.EOS"]:
-        if asset in dex["last"]:
-            price = dex["last"][asset] * cex[f"{asset.split('.')[1]}:BTC"]["median"]
+    # Remove the systemic risk of XRP, XLM, and EOS while leaving the systemic risk of
+    # IOB and BTWTY to attain three additional BTS:BTC sources from bitshares pools
+    for asset in ["IOB.XRP", "IOB.XLM", "BTWTY.EOS"]:
+        coin_btc = cex.get(f"{asset.split('.')[1]}:BTC", {}).get("median")
+        if asset in dex["last"] and coin_btc is not None:
+            price = dex["last"][asset] * coin_btc
             dex_btsbtc_list.append(price)
             dex_btsbtc_dict[asset] = price
 
