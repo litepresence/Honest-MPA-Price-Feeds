@@ -1347,8 +1347,8 @@ def latency_test(storage):
                 t_process.join(LATENCY_TIMEOUT)
                 # kill hung process and blacklist the node
                 if t_process.is_alive():
-                    t_process.join()
                     t_process.terminate()
+                    t_process.join()
                     blacklist.append(node)
                 # bad chain id, ping, handshake, or blocktime
                 elif signal.value == 0:
