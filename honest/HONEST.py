@@ -209,14 +209,6 @@ def wait_for_dex():
 #   op "div" -> price / cex[cex_pair]["median"]
 #   op "mul" -> price * cex[cex_pair]["median"]
 GATEWAY_QUOTES = {
-    "XBTSX": [
-        ("XBTSX.BTC", None, None),
-        ("XBTSX.USDT", "div", "BTC:USDT"),
-    ],
-    "GDEX": [
-        ("GDEX.BTC", None, None),
-        ("GDEX.USDT", "div", "BTC:USDT"),
-    ],
     "IOB": [
         ("IOB.XRP", "mul", "XRP:BTC"),
         ("IOB.XLM", "mul", "XLM:BTC"),
