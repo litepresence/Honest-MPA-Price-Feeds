@@ -148,10 +148,18 @@ def get_price(proxy_manager, exchange, pairs):
     race_write(doc, json_dumps(data))
 
 
+REFERENCE_PAIRS = {"BTC:USD", "BTC:USDT"}
+
+
 def aggregate(exchanges):
     """
     post process data from all exchanges to extract medians and means
-    includes implied *:BTC prices via *:USDT / median(BTC:USDT)
+
+    For each exchange, all of its quotes for a base coin are converted to BTC
+    terms first (implied prices: USD and USDT quotes are divided by that
+    exchange's own BTC:USD and BTC:USDT) and then averaged into a single value,
+    so every exchange contributes exactly one price per base coin to the median.
+    Raw values across denominations are never averaged.
     """
     data = {}
     for exchange in exchanges:
@@ -164,43 +172,44 @@ def aggregate(exchanges):
         except Exception as error:
             print(it("yellow", "CEX: "), error.args)
 
-    pairs = defaultdict(list)
+    # exchange_pairs[pair][exchange] = single price for that exchange
     exchange_pairs = defaultdict(dict)
     for exchange, datapoints in data.items():
         try:
             if int(time.time()) - datapoints["time"] < 300:
+                btc_usd = datapoints.get("BTC:USD")
+                btc_usdt = datapoints.get("BTC:USDT")
+                # group this exchange's direct quotes by base coin
+                by_base = defaultdict(list)
                 for pair, price in datapoints.items():
-                    if pair == "time":
+                    if pair == "time" or price is None:
                         continue
-                    if price is not None:
-                        pairs[pair].append(price)
+                    if pair in REFERENCE_PAIRS:
                         exchange_pairs[pair][exchange] = price
+                        continue
+                    base, quote = pair.split(":")
+                    by_base[base].append((quote, price))
+                # average each base coin's quotes in BTC terms -> one value/exchange
+                for base, quotes in by_base.items():
+                    btc_prices = []
+                    for quote, price in quotes:
+                        if quote == "BTC":
+                            btc_prices.append(price)
+                        elif quote == "USD" and btc_usd:
+                            btc_prices.append(price / btc_usd)
+                        elif quote == "USDT" and btc_usdt:
+                            btc_prices.append(price / btc_usdt)
+                    if btc_prices:
+                        exchange_pairs[f"{base}:BTC"][exchange] = (
+                            sum(btc_prices) / len(btc_prices)
+                        )
         except Exception as error:
             print(it("yellow", "CEX: "), error)
 
-    # 1. calculate initial medians and means
+    # medians and means over one value per exchange
+    pairs = {pair: list(prices.values()) for pair, prices in exchange_pairs.items()}
     median_price = {pair: median(prices) for pair, prices in pairs.items()}
     mean_price = {pair: sum(prices) / len(prices) for pair, prices in pairs.items()}
-
-    # 2. generate implied BTC crosses using median(BTC:USDT) as pivot
-    btc_usdt_median = median_price.get("BTC:USDT")
-    if btc_usdt_median:
-        usdt_sources = [
-            p for p in exchange_pairs if p.endswith(":USDT") and p != "BTC:USDT"
-        ]
-        for pair in usdt_sources:
-            base = pair.split(":")[0]
-            implied_pair = f"{base}:BTC"
-            for exchange, usdt_price in exchange_pairs[pair].items():
-                if usdt_price is not None:
-                    implied_price = usdt_price / btc_usdt_median
-                    pairs[implied_pair].append(implied_price)
-                    exchange_pairs[implied_pair][f"{exchange}_implied"] = implied_price
-
-    # 3. recalculate stats for all pairs (direct + implied)
-    for pair in pairs:
-        median_price[pair] = median(pairs[pair])
-        mean_price[pair] = sum(pairs[pair]) / len(pairs[pair])
 
     return {
         pair: {
@@ -208,7 +217,7 @@ def aggregate(exchanges):
             "median": median_price[pair],
             "data": exchange_pairs[pair],
         }
-        for pair in pairs
+        for pair in exchange_pairs
     }
 
 
