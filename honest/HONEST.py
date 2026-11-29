@@ -44,7 +44,7 @@ from bitshares_signing.rpc import rpc_account_id, rpc_get_objects, wss_handshake
 # HONEST MODULES
 from config_nodes import public_nodes
 from pricefeed_cex import pricefeed_cex
-from pricefeed_dex import pricefeed_dex, GATEWAY_QUOTES
+from pricefeed_dex import GATEWAY_QUOTES, pricefeed_dex
 from pricefeed_forex import pricefeed_forex
 from proxy_list import ProxyManager
 from publish_snapshot import publish_snapshot
