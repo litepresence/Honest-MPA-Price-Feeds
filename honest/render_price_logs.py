@@ -70,22 +70,47 @@ def cex_table(cex):
     # sort by pair
     cex = dict(sorted(cex.items()))
 
-    exchanges = []
-    for key, val in cex.items():
-        exchanges.extend(list(val["data"].keys()))
-    exchanges = sorted(list(set(exchanges)))
+    # Build display rows: one row per exchange, plus a sub-row per extra market
+    # (USD/USDT) so individual sources show in the table without skewing the median.
+    display_rows = []  # (label, exchange, market_or_None)
+    for exchange in sorted({e for val in cex.values() for e in val["data"]}):
+        markets_by_pair = {}
+        for coin, val in cex.items():
+            mkts = val.get("markets", {}).get(exchange)
+            if mkts:
+                markets_by_pair[coin] = mkts
+        if not markets_by_pair:
+            display_rows.append((exchange, exchange, None))
+            continue
+        # single market -> one row; multiple markets -> sub-rows
+        if all(len(mkts) == 1 for mkts in markets_by_pair.values()):
+            display_rows.append((exchange, exchange, None))
+        else:
+            display_rows.append((exchange, exchange, None))
+            for coin, mkts in markets_by_pair.items():
+                if len(mkts) > 1:
+                    for market in mkts:
+                        display_rows.append((f"{exchange} ({market})", exchange, market))
 
+    labels = [r[0] for r in display_rows]
     pairs = list(cex.keys())
     just_size = max(map(len, pairs)) + 2
 
-    table = [exchanges + ["median"]]
+    table = [labels + ["median"]]
     for coin, data in cex.items():
-        table.append([data["data"].get(exchange, -1) for exchange in exchanges])
-        table[-1].append(data["median"])
+        row = []
+        for label, exchange, market in display_rows:
+            if market is None:
+                row.append(data["data"].get(exchange, -1))
+            else:
+                price = data.get("markets", {}).get(exchange, {}).get(market, -1)
+                row.append(price)
+        row.append(data["median"])
+        table.append(row)
     n_prices = list([len([i for i in j if i != -1]) - 1 for j in table[1:]])
     table = list(zip(*table))
 
-    exchange_just = max(map(len, exchanges)) + 2
+    exchange_just = max(map(len, labels)) + 2
 
     # print header
     cex_string += " " * exchange_just + "".join(
@@ -112,10 +137,10 @@ def cex_table(cex):
                         (
                             (
                                 "green"
-                                if i != -1 or rdx >= len(exchanges)
+                                if i != -1 or rdx >= len(labels)
                                 else (
                                     "red"
-                                    if exchanges[rdx] in EXCHANGES.get(pairs[idx], [])
+                                    if labels[rdx] in EXCHANGES.get(pairs[idx], [])
                                     else "yellow"
                                 )
                             )

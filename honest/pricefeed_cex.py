@@ -172,8 +172,10 @@ def aggregate(exchanges):
         except Exception as error:
             print(it("yellow", "CEX: "), error.args)
 
-    # exchange_pairs[pair][exchange] = single price for that exchange
+    # exchange_pairs[pair][exchange] = single averaged price for that exchange
+    # raw_markets[pair][exchange] = {market: raw price} for display only
     exchange_pairs = defaultdict(dict)
+    raw_markets = defaultdict(dict)
     for exchange, datapoints in data.items():
         try:
             if int(time.time()) - datapoints["time"] < 300:
@@ -192,17 +194,23 @@ def aggregate(exchanges):
                 # average each base coin's quotes in BTC terms -> one value/exchange
                 for base, quotes in by_base.items():
                     btc_prices = []
+                    markets = {}
                     for quote, price in quotes:
                         if quote == "BTC":
                             btc_prices.append(price)
+                            markets["BTC"] = price
                         elif quote == "USD" and btc_usd:
                             btc_prices.append(price / btc_usd)
+                            markets["USD"] = price / btc_usd
                         elif quote == "USDT" and btc_usdt:
                             btc_prices.append(price / btc_usdt)
+                            markets["USDT"] = price / btc_usdt
                     if btc_prices:
-                        exchange_pairs[f"{base}:BTC"][exchange] = (
+                        pair_key = f"{base}:BTC"
+                        exchange_pairs[pair_key][exchange] = (
                             sum(btc_prices) / len(btc_prices)
                         )
+                        raw_markets[pair_key][exchange] = markets
         except Exception as error:
             print(it("yellow", "CEX: "), error)
 
@@ -216,6 +224,7 @@ def aggregate(exchanges):
             "mean": mean_price[pair],
             "median": median_price[pair],
             "data": exchange_pairs[pair],
+            "markets": raw_markets[pair],
         }
         for pair in exchange_pairs
     }
