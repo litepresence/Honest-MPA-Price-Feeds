@@ -246,10 +246,15 @@ def process_data(cex, dex, forex):
     # Gather DEX BTS:BTC prices
     dex_btsbtc_list, dex_btsbtc_dict = gather_dex_btsbtc(dex, cex)
 
-    # Finalize BTS:BTC by taking the median of all prices
-    btsbtc = median(
-        [*dex_btsbtc_list, *cex["BTS:BTC"]["data"].values(), *agg_btsbtc_dict.values()]
-    )
+    # CEX BTS:BTC may be absent if no exchange has fresh BTS:USDT data;
+    # fall back to DEX and forex sources in that case.
+    cex_btsbtc_dict = cex.get("BTS:BTC", {}).get("data", {})
+
+    # Finalize BTS:BTC by taking the median of all available sources
+    btsbtc_sources = [*dex_btsbtc_list, *cex_btsbtc_dict.values(), *agg_btsbtc_dict.values()]
+    if not btsbtc_sources:
+        raise ValueError("no BTS:BTC sources available: DEX, CEX, and forex all empty")
+    btsbtc = median(btsbtc_sources)
     race_write(
         doc="bts_btc_pipe.txt",
         text=json.dumps(
@@ -257,7 +262,7 @@ def process_data(cex, dex, forex):
                 k: sigfig(v, 4)
                 for k, v in {
                     **dex_btsbtc_dict,
-                    **cex["BTS:BTC"]["data"],
+                    **cex_btsbtc_dict,
                     **agg_btsbtc_dict,
                 }.items()
             }
