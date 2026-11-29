@@ -172,45 +172,44 @@ def aggregate(exchanges):
         except Exception as error:
             print(it("yellow", "CEX: "), error.args)
 
-    # exchange_pairs[pair][exchange] = single averaged price for that exchange
-    # raw_markets[pair][exchange] = {market: raw price} for display only
+    # exchange_pairs[pair][exchange] = single price for that exchange
     exchange_pairs = defaultdict(dict)
-    raw_markets = defaultdict(dict)
     for exchange, datapoints in data.items():
         try:
             if int(time.time()) - datapoints["time"] < 300:
                 btc_usd = datapoints.get("BTC:USD")
                 btc_usdt = datapoints.get("BTC:USDT")
-                # group this exchange's direct quotes by base coin
+                # reference pairs pass through raw
+                for pair in REFERENCE_PAIRS:
+                    if pair in datapoints and datapoints[pair] is not None:
+                        exchange_pairs[pair][exchange] = datapoints[pair]
+                # group non-reference quotes by base coin
                 by_base = defaultdict(list)
                 for pair, price in datapoints.items():
-                    if pair == "time" or price is None:
-                        continue
-                    if pair in REFERENCE_PAIRS:
-                        exchange_pairs[pair][exchange] = price
+                    if pair == "time" or price is None or pair in REFERENCE_PAIRS:
                         continue
                     base, quote = pair.split(":")
                     by_base[base].append((quote, price))
-                # average each base coin's quotes in BTC terms -> one value/exchange
                 for base, quotes in by_base.items():
+                    btc_pair = f"{base}:BTC"
                     btc_prices = []
-                    markets = {}
                     for quote, price in quotes:
                         if quote == "BTC":
                             btc_prices.append(price)
-                            markets["BTC"] = price
                         elif quote == "USD" and btc_usd:
                             btc_prices.append(price / btc_usd)
-                            markets["USD"] = price / btc_usd
                         elif quote == "USDT" and btc_usdt:
                             btc_prices.append(price / btc_usdt)
-                            markets["USDT"] = price / btc_usdt
                     if btc_prices:
-                        pair_key = f"{base}:BTC"
-                        exchange_pairs[pair_key][exchange] = (
+                        exchange_pairs[btc_pair][exchange] = (
                             sum(btc_prices) / len(btc_prices)
                         )
-                        raw_markets[pair_key][exchange] = markets
+                    # keep raw USD / USDT prices under their own pair keys
+                    for quote, price in quotes:
+                        if quote == "USD":
+                            exchange_pairs[f"{base}:USD"][exchange] = price
+                        elif quote == "USDT":
+                            exchange_pairs[f"{base}:USDT"][exchange] = price
         except Exception as error:
             print(it("yellow", "CEX: "), error)
 
@@ -224,7 +223,6 @@ def aggregate(exchanges):
             "mean": mean_price[pair],
             "median": median_price[pair],
             "data": exchange_pairs[pair],
-            "markets": raw_markets[pair],
         }
         for pair in exchange_pairs
     }
