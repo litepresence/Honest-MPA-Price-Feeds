@@ -201,8 +201,8 @@ def aggregate(exchanges):
                         elif quote == "USDT" and btc_usdt:
                             btc_prices.append(price / btc_usdt)
                     if btc_prices:
-                        exchange_pairs[btc_pair][exchange] = (
-                            sum(btc_prices) / len(btc_prices)
+                        exchange_pairs[btc_pair][exchange] = sum(btc_prices) / len(
+                            btc_prices
                         )
                     # keep raw USD / USDT prices under their own pair keys
                     for quote, price in quotes:

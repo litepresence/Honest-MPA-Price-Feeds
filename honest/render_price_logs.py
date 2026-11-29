@@ -92,9 +92,7 @@ def cex_table(cex):
         table = [exchanges + ["median"]]
         for pair in pairs:
             data = cex[pair]
-            table.append(
-                [data["data"].get(exchange, -1) for exchange in exchanges]
-            )
+            table.append([data["data"].get(exchange, -1) for exchange in exchanges])
             table[-1].append(data["median"])
         n_prices = [len([i for i in j if i != -1]) - 1 for j in table[1:]]
         table_rows = list(zip(*table))
