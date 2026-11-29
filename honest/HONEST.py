@@ -251,7 +251,11 @@ def process_data(cex, dex, forex):
     cex_btsbtc_dict = cex.get("BTS:BTC", {}).get("data", {})
 
     # Finalize BTS:BTC by taking the median of all available sources
-    btsbtc_sources = [*dex_btsbtc_list, *cex_btsbtc_dict.values(), *agg_btsbtc_dict.values()]
+    btsbtc_sources = [
+        *dex_btsbtc_list,
+        *cex_btsbtc_dict.values(),
+        *agg_btsbtc_dict.values(),
+    ]
     if not btsbtc_sources:
         raise ValueError("no BTS:BTC sources available: DEX, CEX, and forex all empty")
     btsbtc = median(btsbtc_sources)
