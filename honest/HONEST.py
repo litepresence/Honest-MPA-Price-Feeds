@@ -44,7 +44,7 @@ from bitshares_signing.rpc import rpc_account_id, rpc_get_objects, wss_handshake
 # HONEST MODULES
 from config_nodes import public_nodes
 from pricefeed_cex import pricefeed_cex
-from pricefeed_dex import pricefeed_dex
+from pricefeed_dex import pricefeed_dex, GATEWAY_QUOTES
 from pricefeed_forex import pricefeed_forex
 from proxy_list import ProxyManager
 from publish_snapshot import publish_snapshot
@@ -196,24 +196,6 @@ def wait_for_dex():
         time.sleep(0.5)
         dex = race_read_json("pricefeed_dex.txt")
     return dex
-
-
-# DEX gateways that contribute a BTS:BTC price. Each gateway's quotes are
-# converted to BTC terms (implied prices where a quote isn't already in BTC)
-# and averaged into a single value, so every gateway contributes exactly one
-# price to the BTS:BTC median. Raw values across denominations are never
-# averaged.
-#
-# Tuple: (dex_key, op, cex_pair)
-#   op None  -> dex_key is already in BTC terms, use raw price
-#   op "div" -> price / cex[cex_pair]["median"]
-#   op "mul" -> price * cex[cex_pair]["median"]
-GATEWAY_QUOTES = {
-    "IOB": [
-        ("IOB.XRP", "mul", "XRP:BTC"),
-        ("IOB.XLM", "mul", "XLM:BTC"),
-    ],
-}
 
 
 def gateway_btc_price(dex, cex, quotes):

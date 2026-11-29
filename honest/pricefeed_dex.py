@@ -81,15 +81,26 @@ BIFURCATION_PAUSE = 20  # 10  # 2 (slower than metanode)
 ID = "4018d7844c78f6a6c41c6a552b898022310fc5dec06da467ee7905a8dad512c8"
 # ======================================================================
 
-CURRENCIES = [
-    "GDEX.BTC",
-    "XBTSX.BTC",
-    "GDEX.USDT",
-    "XBTSX.USDT",
-    "IOB.XRP",
-    "IOB.XLM",
-    "BTWTY.EOS",
-]
+# DEX gateways that contribute a BTS:BTC price. Each gateway's quotes are
+# converted to BTC terms (implied prices where a quote isn't already in BTC)
+# and averaged into a single value, so every gateway contributes exactly one
+# price to the BTS:BTC median. Raw values across denominations are never
+# averaged.
+#
+# Tuple: (dex_key, op, cex_pair)
+#   op None  -> dex_key is already in BTC terms, use raw price
+#   op "div" -> price / cex[cex_pair]["median"]
+#   op "mul" -> price * cex[cex_pair]["median"]
+GATEWAY_QUOTES = {
+    "IOB": [
+        ("IOB.XRP", "mul", "XRP:BTC"),
+        ("IOB.XLM", "mul", "XLM:BTC"),
+    ],
+}
+
+# Derived straight from GATEWAY_QUOTES - single source of truth for which
+# assets the DEX feeds track.
+CURRENCIES = [dex_key for quotes in GATEWAY_QUOTES.values() for dex_key, _, _ in quotes]
 ASSET = "BTS"
 
 
