@@ -11,7 +11,7 @@ EXCHANGES = {
     "ATOM:USDT": ['poloniex', 'whitebit', 'okx', 'kucoin', 'mexc', 'bitrue', 'gate', 'xt', 'kraken', 'coinbase'],
     "BTC:USD": ['coinbase', 'kraken', 'whitebit', 'gate'],
     "BTC:USDT": ['bitrue', 'gate', 'okx', 'kucoin', 'xt', 'poloniex', 'whitebit', 'mexc', 'kraken', 'coinbase'],
-    "BTS:USDT": ['mexc', 'gate', 'poloniex'],
+    "BTS:USDT": ['gate', 'poloniex'],
     "DOT:BTC": ['whitebit', 'mexc', 'coinbase', 'kucoin', 'kraken', 'poloniex', 'gate'],
     "DOT:USD": ['coinbase', 'kraken'],
     "DOT:USDT": ['kucoin', 'okx', 'gate', 'xt', 'poloniex', 'mexc', 'whitebit', 'bitrue', 'kraken', 'coinbase'],
