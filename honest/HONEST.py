@@ -198,22 +198,66 @@ def wait_for_dex():
     return dex
 
 
+# DEX gateways that contribute a BTS:BTC price. Each gateway's quotes are
+# converted to BTC terms (implied prices where a quote isn't already in BTC)
+# and averaged into a single value, so every gateway contributes exactly one
+# price to the BTS:BTC median. Raw values across denominations are never
+# averaged.
+#
+# Tuple: (dex_key, op, cex_pair)
+#   op None  -> dex_key is already in BTC terms, use raw price
+#   op "div" -> price / cex[cex_pair]["median"]
+#   op "mul" -> price * cex[cex_pair]["median"]
+GATEWAY_QUOTES = {
+    "XBTSX": [
+        ("XBTSX.BTC", None, None),
+        ("XBTSX.USDT", "div", "BTC:USDT"),
+    ],
+    "GDEX": [
+        ("GDEX.BTC", None, None),
+        ("GDEX.USDT", "div", "BTC:USDT"),
+    ],
+    "IOB": [
+        ("IOB.XRP", "mul", "XRP:BTC"),
+        ("IOB.XLM", "mul", "XLM:BTC"),
+    ],
+}
+
+
+def gateway_btc_price(dex, cex, quotes):
+    """Convert a gateway's quotes to BTC terms and average into one price."""
+    btc_prices = []
+    for dex_key, op, cex_pair in quotes:
+        price = dex["last"].get(dex_key)
+        if price is None:
+            continue
+        if op is None:
+            btc_prices.append(price)
+            continue
+        cex_median = cex.get(cex_pair, {}).get("median")
+        if cex_median is None:
+            continue
+        btc_prices.append(price / cex_median if op == "div" else price * cex_median)
+    if not btc_prices:
+        return None
+    return sum(btc_prices) / len(btc_prices)
+
+
 def gather_dex_btsbtc(dex, cex):
     """
-    Gather BTS:BTC prices from DEX and adjust for systemic risks.
+    Gather BTS:BTC prices from DEX gateways.
+
+    Each gateway contributes a single averaged BTC-denominated price, so the
+    BTS:BTC median weights every gateway equally regardless of how many
+    markets it lists.
     """
-    dex_btsbtc_list = [v for k, v in dex["last"].items() if "BTC" in k]
-    dex_btsbtc_dict = {k: v for k, v in dex["last"].items() if "BTC" in k}
-
-    # Remove the systemic risk of XRP, XLM, and EOS while leaving the systemic risk of
-    # IOB and BTWTY to attain three additional BTS:BTC sources from bitshares pools
-    for asset in ["IOB.XRP", "IOB.XLM", "BTWTY.EOS"]:
-        coin_btc = cex.get(f"{asset.split('.')[1]}:BTC", {}).get("median")
-        if asset in dex["last"] and coin_btc is not None:
-            price = dex["last"][asset] * coin_btc
+    dex_btsbtc_list = []
+    dex_btsbtc_dict = {}
+    for gateway, quotes in GATEWAY_QUOTES.items():
+        price = gateway_btc_price(dex, cex, quotes)
+        if price is not None:
             dex_btsbtc_list.append(price)
-            dex_btsbtc_dict[asset] = price
-
+            dex_btsbtc_dict[gateway] = price
     return dex_btsbtc_list, dex_btsbtc_dict
 
 
