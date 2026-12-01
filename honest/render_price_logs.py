@@ -257,11 +257,13 @@ def calculate_btsbtc_price(cex, exchange):
 def acquire_btsbtc(data):
     btcusd = data["cex"]["BTC:USD"]["median"]
 
-    # Get BTS:BTC prices from CEX
+    # Get BTS:BTC prices from CEX (exclude _implied intermediaries so each
+    # exchange contributes exactly one price to the BTS:BTC median)
     cex_btsbtc_dict = {
         exchange: calculate_btsbtc_price(data["cex"], exchange)
         for exchange in data["cex"]["BTS:USDT"]["data"]
         if exchange in data["cex"]["BTC:USDT"]["data"]
+        and not exchange.endswith("_implied")
     }
 
     agg_btsbtc_dict = {

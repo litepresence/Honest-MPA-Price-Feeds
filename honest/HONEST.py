@@ -48,6 +48,7 @@ from pricefeed_dex import GATEWAY_QUOTES, pricefeed_dex
 from pricefeed_forex import pricefeed_forex
 from proxy_list import ProxyManager
 from publish_snapshot import publish_snapshot
+from snapshot_production import build_viewer_tables
 from utilities import (
     PATH,
     is_git_repo,
@@ -248,7 +249,13 @@ def process_data(cex, dex, forex):
 
     # CEX BTS:BTC may be absent if no exchange has fresh BTS:USDT data;
     # fall back to DEX and forex sources in that case.
-    cex_btsbtc_dict = cex.get("BTS:BTC", {}).get("data", {})
+    # _implied entries are intermediaries, not feed sources - exclude so each
+    # exchange contributes exactly one price to the BTS:BTC median.
+    cex_btsbtc_dict = {
+        exchange: price
+        for exchange, price in (cex.get("BTS:BTC", {}).get("data", {}) or {}).items()
+        if not exchange.endswith("_implied")
+    }
 
     # Finalize BTS:BTC by taking the median of all available sources
     btsbtc_sources = [
@@ -272,6 +279,15 @@ def process_data(cex, dex, forex):
             }
         ),
     )
+
+    # Sources list for the snapshot viewer - one entry per source, no _implied
+    sources_list = []
+    for name, price in dex_btsbtc_dict.items():
+        sources_list.append({"name": name, "kind": "DEX", "price": price})
+    for name, price in cex_btsbtc_dict.items():
+        sources_list.append({"name": name, "kind": "CEX", "price": price})
+    for name, price in agg_btsbtc_dict.items():
+        sources_list.append({"name": name, "kind": "AGG", "price": price})
 
     # Create implied BTS USD price
     btsusd = btsbtc * btcusd
@@ -316,7 +332,7 @@ def process_data(cex, dex, forex):
         ":".join(k.split(":")[::-1]): sigfig(1 / v) for k, v in feed.items()
     }
 
-    return feed, inverse_feed
+    return feed, inverse_feed, sources_list
 
 
 def gather_data(name, wif, publish, oneshot=False, snapshot_only=False):
@@ -355,7 +371,7 @@ def gather_data(name, wif, publish, oneshot=False, snapshot_only=False):
             forex = race_read_json("pricefeed_forex.txt")
             dex = race_read_json("pricefeed_dex.txt")
 
-            feed, inverse_feed = process_data(cex, dex, forex)
+            feed, inverse_feed, sources_list = process_data(cex, dex, forex)
 
             # aggregate full price calculation for jsonbin.io
             current_time = {
@@ -372,6 +388,8 @@ def gather_data(name, wif, publish, oneshot=False, snapshot_only=False):
                 "forex": forex,
                 "inverse": inverse_feed,
                 "feed": feed,
+                "bts_btc_sources": sources_list,
+                **build_viewer_tables(cex, dex, forex, feed),
             }
             # update final output on disk
             race_write(doc="feed.txt", text=feed)
