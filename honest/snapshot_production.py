@@ -44,6 +44,7 @@ def _gateway_btc_price(dex_last, cex, quotes):
 # BTS:BTC sources
 # ---------------------------------------------------------------------------
 
+
 def build_bts_btc_sources(cex, dex, forex):
     """List of {name, kind, price} — every BTS:BTC source exactly once.
 
@@ -85,6 +86,7 @@ def build_bts_btc_sources(cex, dex, forex):
 # DEX table
 # ---------------------------------------------------------------------------
 
+
 def build_dex_table(dex):
     """Pre-computed DEX matrix for the viewer.
 
@@ -114,16 +116,14 @@ def build_dex_table(dex):
 # CEX tables (one per quote base)
 # ---------------------------------------------------------------------------
 
+
 def _cex_pair_data(cex, pair):
     """Safely extract {exchange: price} and median for a CEX pair."""
     data = (cex or {}).get(pair)
     if not isinstance(data, dict):
         return {}, None
     raw = data.get("data", {}) or {}
-    prices = {
-        ex: p for ex, p in raw.items()
-        if isinstance(p, (int, float)) and p > 0
-    }
+    prices = {ex: p for ex, p in raw.items() if isinstance(p, (int, float)) and p > 0}
     median = data.get("median")
     if not isinstance(median, (int, float)):
         median = None
@@ -179,12 +179,14 @@ def build_cex_tables(cex):
             median_values[pair] = sigfig(m, 4) if isinstance(m, (int, float)) else -1
         rows.append({"name": "median", "values": median_values})
 
-        tables.append({
-            "quote": quote,
-            "pairs": pairs,
-            "exchanges": exchanges,
-            "rows": rows,
-        })
+        tables.append(
+            {
+                "quote": quote,
+                "pairs": pairs,
+                "exchanges": exchanges,
+                "rows": rows,
+            }
+        )
 
     return tables
 
@@ -192,6 +194,7 @@ def build_cex_tables(cex):
 # ---------------------------------------------------------------------------
 # FOREX table
 # ---------------------------------------------------------------------------
+
 
 def build_forex_table(forex):
     """Pre-computed FOREX / aggregator matrix for the viewer.
@@ -239,7 +242,9 @@ def build_forex_table(forex):
     for pair in pairs:
         m = medians.get(pair)
         med_val = m[0] if isinstance(m, (list, tuple)) and len(m) >= 1 else None
-        median_values[pair] = sigfig(med_val, 4) if isinstance(med_val, (int, float)) else -1
+        median_values[pair] = (
+            sigfig(med_val, 4) if isinstance(med_val, (int, float)) else -1
+        )
     rows.append({"source": "median", "values": median_values})
 
     return {"pairs": pairs, "sources": sources, "rows": rows}
@@ -248,6 +253,7 @@ def build_forex_table(forex):
 # ---------------------------------------------------------------------------
 # Aggregate entry point
 # ---------------------------------------------------------------------------
+
 
 def build_viewer_tables(cex, dex, forex, feed):
     """Return all viewer-ready tables in one dict."""
